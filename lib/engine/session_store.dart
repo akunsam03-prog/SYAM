@@ -325,6 +325,9 @@ class SessionStore extends ChangeNotifier {
       weeklyOffDays: (j['weeklyOffDays'] as List<dynamic>? ?? const [])
           .map((e) => (e as num).toInt())
           .toSet(),
+      rosterAnchorDate: j['rosterAnchorDate'] != null
+          ? DateTime.tryParse(j['rosterAnchorDate'].toString())
+          : null,
       days: (j['days'] as List<dynamic>? ?? const [])
           .whereType<Map<String, dynamic>>()
           .map(_dayFromJson)
@@ -348,6 +351,7 @@ class SessionStore extends ChangeNotifier {
     if (j['pph21Override'] != null) {
       pkg.pph21Override = (j['pph21Override'] as num).toInt();
     }
+    FingerParser.recomputePackage(pkg, resetManual: false);
     return pkg;
   }
 
