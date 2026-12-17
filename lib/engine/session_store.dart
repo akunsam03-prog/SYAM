@@ -39,39 +39,112 @@ class ExportHistoryEntry {
   }
 }
 
+class SavedFileSession {
+  final String id;
+  final DateTime savedAt;
+  final FingerImportResult result;
+
+  const SavedFileSession({
+    required this.id,
+    required this.savedAt,
+    required this.result,
+  });
+
+  String get displayLabel {
+    final s = result.periodStart;
+    final e = result.periodEnd;
+    if (s != null && e != null) {
+      return '${result.fileName} (${s.day}/${s.month}-${e.day}/${e.month}/${e.year % 100})';
+    }
+    return result.fileName;
+  }
+}
+
 class SessionStore extends ChangeNotifier {
   SessionStore._();
   static final SessionStore instance = SessionStore._();
 
-  static const _kSessionKey = 'syam_session_result_v1';
+  static const _kLegacySessionKey = 'syam_session_result_v1';
+  static const _kArchiveKey = 'syam_session_archive_v2';
+  static const _kActiveIdKey = 'syam_session_active_id_v2';
   static const _kHistoryKey = 'syam_export_history_v1';
+  static const int _maxArchivedFiles = 12;
 
-  FingerImportResult? _activeResult;
-  DateTime? _lastSavedAt;
+  List<SavedFileSession> _savedFiles = [];
+  String? _activeFileId;
   List<ExportHistoryEntry> _exportHistory = [];
   bool _initialized = false;
 
-  FingerImportResult? get activeResult => _activeResult;
-  DateTime? get lastSavedAt => _lastSavedAt;
+  List<SavedFileSession> get savedFiles => List.unmodifiable(_savedFiles);
+  String? get activeFileId => _activeFileId;
+
+  SavedFileSession? get activeSession {
+    if (_savedFiles.isEmpty) return null;
+    if (_activeFileId != null) {
+      for (final f in _savedFiles) {
+        if (f.id == _activeFileId) return f;
+      }
+    }
+    return _savedFiles.first;
+  }
+
+  FingerImportResult? get activeResult => activeSession?.result;
+  DateTime? get lastSavedAt => activeSession?.savedAt;
   List<ExportHistoryEntry> get exportHistory =>
       List.unmodifiable(_exportHistory);
+
+  static String _buildFileId(FingerImportResult r) {
+    final pStart = r.periodStart?.toIso8601String().split('T').first ?? '';
+    final pEnd = r.periodEnd?.toIso8601String().split('T').first ?? '';
+    return '${r.fileName.trim().toLowerCase()}|$pStart|$pEnd';
+  }
 
   Future<void> init() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
-    final rawSession = prefs.getString(_kSessionKey);
-    if (rawSession != null && rawSession.isNotEmpty) {
+
+    final rawArchive = prefs.getString(_kArchiveKey);
+    if (rawArchive != null && rawArchive.isNotEmpty) {
       try {
-        final map = jsonDecode(rawSession) as Map<String, dynamic>;
-        _lastSavedAt = DateTime.tryParse((map['savedAt'] ?? '').toString());
-        if (map['result'] is Map<String, dynamic>) {
-          _activeResult =
-              _resultFromJson(map['result'] as Map<String, dynamic>);
-        }
+        final list = jsonDecode(rawArchive) as List<dynamic>;
+        _savedFiles = list.whereType<Map<String, dynamic>>().map((m) {
+          final res = _resultFromJson(m['result'] as Map<String, dynamic>);
+          return SavedFileSession(
+            id: (m['id'] ?? _buildFileId(res)).toString(),
+            savedAt: DateTime.tryParse((m['savedAt'] ?? '').toString()) ??
+                DateTime.now(),
+            result: res,
+          );
+        }).toList();
       } catch (_) {
-        _activeResult = null;
+        _savedFiles = [];
       }
     }
+
+    // Migrasi otomatis dari sesi tunggal v1 agar data lama tidak hilang
+    if (_savedFiles.isEmpty) {
+      final legacy = prefs.getString(_kLegacySessionKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        try {
+          final map = jsonDecode(legacy) as Map<String, dynamic>;
+          if (map['result'] is Map<String, dynamic>) {
+            final res = _resultFromJson(map['result'] as Map<String, dynamic>);
+            final savedAt =
+                DateTime.tryParse((map['savedAt'] ?? '').toString()) ??
+                    DateTime.now();
+            final id = _buildFileId(res);
+            _savedFiles = [
+              SavedFileSession(id: id, savedAt: savedAt, result: res),
+            ];
+            _activeFileId = id;
+          }
+        } catch (_) {}
+      }
+    }
+
+    _activeFileId = prefs.getString(_kActiveIdKey) ??
+        (_savedFiles.isNotEmpty ? _savedFiles.first.id : null);
+
     final rawHist = prefs.getString(_kHistoryKey);
     if (rawHist != null && rawHist.isNotEmpty) {
       try {
@@ -88,25 +161,80 @@ class SessionStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> saveActiveResult(FingerImportResult? result) async {
-    _activeResult = result;
-    _lastSavedAt = DateTime.now();
+  Future<void> _persistArchive() async {
     final prefs = await SharedPreferences.getInstance();
-    if (result == null) {
-      await prefs.remove(_kSessionKey);
-    } else {
-      final payload = {
-        'savedAt': _lastSavedAt!.toIso8601String(),
-        'result': _resultToJson(result),
-      };
-      await prefs.setString(_kSessionKey, jsonEncode(payload));
+    final encoded = _savedFiles
+        .take(_maxArchivedFiles)
+        .map((s) => {
+              'id': s.id,
+              'savedAt': s.savedAt.toIso8601String(),
+              'result': _resultToJson(s.result),
+            })
+        .toList();
+    try {
+      await prefs.setString(_kArchiveKey, jsonEncode(encoded));
+    } catch (_) {
+      // Jika kuota localStorage hampir penuh, pangkas arsip terlama lalu simpan ulang
+      if (_savedFiles.length > 1) {
+        _savedFiles = _savedFiles.take(_savedFiles.length - 1).toList();
+        await _persistArchive();
+        return;
+      }
     }
+    if (_activeFileId == null) {
+      await prefs.remove(_kActiveIdKey);
+    } else {
+      await prefs.setString(_kActiveIdKey, _activeFileId!);
+    }
+  }
+
+  Future<void> saveActiveResult(FingerImportResult? result) async {
+    if (result == null) return;
+    final id = _buildFileId(result);
+    final entry = SavedFileSession(
+      id: id,
+      savedAt: DateTime.now(),
+      result: result,
+    );
+    _savedFiles.removeWhere((f) => f.id == id);
+    _savedFiles.insert(0, entry);
+    if (_savedFiles.length > _maxArchivedFiles) {
+      _savedFiles = _savedFiles.take(_maxArchivedFiles).toList();
+    }
+    _activeFileId = id;
+    await _persistArchive();
     notifyListeners();
   }
 
   Future<void> saveCurrent() async {
-    if (_activeResult == null) return;
-    await saveActiveResult(_activeResult);
+    final cur = activeSession;
+    if (cur == null) return;
+    final idx = _savedFiles.indexWhere((f) => f.id == cur.id);
+    if (idx >= 0) {
+      _savedFiles[idx] = SavedFileSession(
+        id: cur.id,
+        savedAt: DateTime.now(),
+        result: cur.result,
+      );
+      await _persistArchive();
+      notifyListeners();
+    }
+  }
+
+  Future<void> switchToFile(String id) async {
+    if (!_savedFiles.any((f) => f.id == id)) return;
+    _activeFileId = id;
+    await _persistArchive();
+    notifyListeners();
+  }
+
+  Future<void> deleteFile(String id) async {
+    _savedFiles.removeWhere((f) => f.id == id);
+    if (_activeFileId == id) {
+      _activeFileId = _savedFiles.isNotEmpty ? _savedFiles.first.id : null;
+    }
+    await _persistArchive();
+    notifyListeners();
   }
 
   Future<void> recordExport({

@@ -702,10 +702,38 @@ class _RekapFingerScreenState extends State<RekapFingerScreen>
     return '$dd/$mm $hh:$mn';
   }
 
+  Future<void> _confirmDeleteArchive(SavedFileSession s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Arsip File?'),
+        content: Text(
+          'Hapus "${s.displayLabel}" beserta revisi di dalamnya? Data Master Karyawan tetap aman.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await SessionStore.instance.deleteFile(s.id);
+    }
+  }
+
   Widget _buildSessionHistoryStrip(bool isWide) {
+    final files = SessionStore.instance.savedFiles;
+    final activeId = SessionStore.instance.activeSession?.id;
     final savedAt = SessionStore.instance.lastSavedAt;
     final history = SessionStore.instance.exportHistory;
-    if (savedAt == null && history.isEmpty) return const SizedBox.shrink();
+    if (files.isEmpty && history.isEmpty) return const SizedBox.shrink();
+
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(14),
@@ -720,29 +748,25 @@ class _RekapFingerScreenState extends State<RekapFingerScreen>
         children: [
           Row(
             children: [
+              const Icon(Icons.folder_copy_outlined, size: 17, color: MmiColors.textDark),
+              const SizedBox(width: 6),
               Expanded(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                  const Icon(Icons.history_rounded, size: 18, color: MmiColors.textDark),
-                  const SizedBox(width: 6),
-                  Text(
-                    savedAt != null
-                        ? 'Tersimpan otomatis: ${_fmtDateTimeShort(savedAt)}'
-                        : 'Riwayat Export Terakhir',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: MmiColors.textDark,
-                    ),
+                child: Text(
+                  savedAt != null
+                      ? 'Arsip File (${files.length}) \u2022 Tersimpan ${_fmtDateTimeShort(savedAt)}'
+                      : 'Arsip File (${files.length})',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: MmiColors.textDark,
                   ),
-                ],
-              ),),
+                ),
+              ),
               if (history.isNotEmpty)
                 InkWell(
                   onTap: () => SessionStore.instance.clearExportHistory(),
                   child: const Text(
-                    'Bersihkan Riwayat',
+                    'Bersihkan Export',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
@@ -753,14 +777,74 @@ class _RekapFingerScreenState extends State<RekapFingerScreen>
                 ),
             ],
           ),
-          if (history.isNotEmpty) ...[
+          if (files.isNotEmpty) ...[
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: files.map((f) {
+                final isActive = f.id == activeId;
+                return Container(
+                  decoration: BoxDecoration(
+                    color: isActive ? MmiColors.primary : Colors.white,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: MmiColors.border, width: 1.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        onTap: isActive
+                            ? null
+                            : () => SessionStore.instance.switchToFile(f.id),
+                        borderRadius: BorderRadius.circular(7),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(9, 5, 4, 5),
+                          child: Text(
+                            f.displayLabel,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: isActive ? Colors.white : MmiColors.textDark,
+                            ),
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => _confirmDeleteArchive(f),
+                        borderRadius: BorderRadius.circular(7),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 5, 7, 5),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 14,
+                            color: isActive ? Colors.white : MmiColors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+          if (history.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Export Terakhir:',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: MmiColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 5),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: history.take(6).map((h) {
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(6),
@@ -769,7 +853,7 @@ class _RekapFingerScreenState extends State<RekapFingerScreen>
                   child: Text(
                     '${h.empName} \u2022 ${h.productType} (${_fmtDateTimeShort(h.exportedAt)})',
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: MmiColors.textDark,
                     ),

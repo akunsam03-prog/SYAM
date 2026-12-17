@@ -348,7 +348,7 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'Preview Hitungan: Kerja ${previewOt.workHours.toStringAsFixed(0)}j \u2022 Normal ${previewOt.normalHours.toStringAsFixed(0)}j \u2022 Lembur ${previewOt.otHours.toStringAsFixed(0)}j \u2022 OT = ${previewOt.otUnits.toStringAsFixed(1)} unit',
+                        'Preview Hitungan: Kerja ${_fmtHrs(previewOt.workHours)}j \u2022 Normal ${_fmtHrs(previewOt.normalHours)}j \u2022 Lembur ${_fmtHrs(previewOt.otHours)}j \u2022 OT = ${_fmtHrs(previewOt.otUnits)} unit',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -393,6 +393,13 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
       });
       SessionStore.instance.saveCurrent();
     }
+  }
+
+    String _fmtHrs(double v) {
+    if ((v - v.roundToDouble()).abs() < 0.005) return v.round().toString();
+    final s = v.toStringAsFixed(2);
+    if (s.endsWith('0')) return s.substring(0, s.length - 1);
+    return s;
   }
 
   @override
@@ -502,7 +509,7 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
                         border: Border.all(color: MmiColors.border),
                       ),
                       child: Text(
-                        'Klik baris tanggal mana saja untuk revisi (Gagal Finger, Lembur, Cuti, Izin, Sakit, atau +Jam). Rincian pengali: x1,5=${sumX15.toStringAsFixed(0)} | x2=${sumX2.toStringAsFixed(0)} | x3=${sumX3.toStringAsFixed(0)} | x4=${sumX4.toStringAsFixed(0)}.',
+                        'Klik baris tanggal mana saja untuk revisi (Gagal Finger, Lembur, Cuti, Izin, Sakit, atau +Jam). Rincian pengali: x1,5=${_fmtHrs(sumX15)} | x2=${_fmtHrs(sumX2)} | x3=${_fmtHrs(sumX3)} | x4=${_fmtHrs(sumX4)}.',
                         style: const TextStyle(fontSize: 12.5, color: MmiColors.primaryDark),
                       ),
                     ),
@@ -549,14 +556,14 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
                                 DataCell(_statusBadge(d)),
                                 DataCell(Text(d.displayIn ?? '-')),
                                 DataCell(Text(d.displayOut ?? '-')),
-                                DataCell(Text(d.ot.normalHours.toStringAsFixed(0))),
-                                DataCell(Text(d.ot.otHours.toStringAsFixed(0))),
-                                DataCell(Text(d.ot.x15 > 0 ? d.ot.x15.toStringAsFixed(0) : '-')),
-                                DataCell(Text(d.ot.x2 > 0 ? d.ot.x2.toStringAsFixed(0) : '-')),
-                                DataCell(Text(d.ot.x3 > 0 ? d.ot.x3.toStringAsFixed(0) : '-')),
-                                DataCell(Text(d.ot.x4 > 0 ? d.ot.x4.toStringAsFixed(0) : '-')),
+                                DataCell(Text(_fmtHrs(d.ot.normalHours))),
+                                DataCell(Text(_fmtHrs(d.ot.otHours))),
+                                DataCell(Text(d.ot.x15 > 0 ? _fmtHrs(d.ot.x15) : '-')),
+                                DataCell(Text(d.ot.x2 > 0 ? _fmtHrs(d.ot.x2) : '-')),
+                                DataCell(Text(d.ot.x3 > 0 ? _fmtHrs(d.ot.x3) : '-')),
+                                DataCell(Text(d.ot.x4 > 0 ? _fmtHrs(d.ot.x4) : '-')),
                                 DataCell(Text(
-                                  d.ot.otUnits.toStringAsFixed(1),
+                                  _fmtHrs(d.ot.otUnits),
                                   style: const TextStyle(fontWeight: FontWeight.w700),
                                 )),
                                 DataCell(
