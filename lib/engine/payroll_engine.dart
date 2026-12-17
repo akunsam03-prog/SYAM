@@ -266,20 +266,14 @@ class PayrollEngine {
 
       case DayStatus.siang:
         if (rosterType == RosterType.roster52) {
-          if (extra <= 0) {
-            return const DayOtBreakdown(
-              workHours: 8,
-              normalHours: 8,
-              otHours: 0,
-              otUnits: 0,
-            );
-          }
+          const normal = 7.0;
+          final otH = 3.0 + extra;
           const x15 = 1.0;
-          final x2 = (extra - 1).toDouble();
+          final x2 = otH - 1.0;
           return DayOtBreakdown(
-            workHours: 8.0 + extra,
-            normalHours: 8.0,
-            otHours: extra.toDouble(),
+            workHours: normal + otH,
+            normalHours: normal,
+            otHours: otH,
             x15: x15,
             x2: x2,
             otUnits: (x15 * 1.5) + (x2 * 2.0),

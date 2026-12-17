@@ -55,6 +55,25 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
         ? existing!.maritalStatus
         : 'M0';
     int extraDeps = existing?.bpjsKesExtraDeps ?? 0;
+    DateTime? anchorDate = existing?.rosterAnchorDate;
+
+    String fmtDayShort(int wd) {
+      const names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+      return names[(wd - 1).clamp(0, 6)];
+    }
+
+    String fmtAnchorInfo(RosterType rt, DateTime? dt) {
+      if (dt == null) return 'Belum dikalibrasi (otomatis dari Excel)';
+      final dStr = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+      if (rt == RosterType.roster63) {
+        return 'Siang Hari ke-1: ${fmtDayShort(dt.weekday)}, $dStr (Siklus 18 hari)';
+      }
+      final w1 = dt.weekday;
+      final w5 = ((w1 + 3) % 7) + 1;
+      final off1 = ((w1 + 4) % 7) + 1;
+      final off2 = ((w1 + 5) % 7) + 1;
+      return 'Kerja: ${fmtDayShort(w1)}-${fmtDayShort(w5)} \u2022 Off/Lembur: ${fmtDayShort(off1)} & ${fmtDayShort(off2)}';
+    }
 
     final saved = await showDialog<bool>(
       context: context,
@@ -137,6 +156,62 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
                       ],
                       selected: {roster},
                       onSelectionChanged: (s) => setLocal(() => roster = s.first),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF4F9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF111111), width: 1.5),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            roster == RosterType.roster63
+                                ? 'Kalibrasi Siang Hari ke-1 (Siklus 18 Hari)'
+                                : 'Kalibrasi Hari Kerja ke-1 (5 Kerja + 2 Off)',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: MmiColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            fmtAnchorInfo(roster, anchorDate),
+                            style: const TextStyle(fontSize: 11.5, color: MmiColors.textMuted),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final picked = await showDatePicker(
+                                    context: ctx,
+                                    initialDate: anchorDate ?? DateTime.now(),
+                                    firstDate: DateTime(2024, 1, 1),
+                                    lastDate: DateTime(2030, 12, 31),
+                                  );
+                                  if (picked != null) {
+                                    setLocal(() => anchorDate = picked);
+                                  }
+                                },
+                                icon: const Icon(Icons.calendar_today, size: 15),
+                                label: Text(anchorDate == null ? 'Pilih Tanggal' : 'Ubah Tanggal'),
+                              ),
+                              if (anchorDate != null)
+                                TextButton(
+                                  onPressed: () => setLocal(() => anchorDate = null),
+                                  child: const Text('Reset (Auto)'),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -309,7 +384,10 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
         fullName: cleanName,
         department: deptCtrl.text.trim(),
         rosterType: roster,
-        weeklyOffDays: existing?.weeklyOffDays ?? {DateTime.saturday, DateTime.sunday},
+        rosterAnchorDate: anchorDate,
+        weeklyOffDays: (roster == RosterType.roster52 && anchorDate != null)
+            ? MasterEmployee.offDaysFromStartWeekday(anchorDate!.weekday)
+            : (existing?.weeklyOffDays ?? {DateTime.saturday, DateTime.sunday}),
         basicSalary: parsedSal,
         maritalStatus: marital,
         bpjsKesExtraDeps: extraDeps,

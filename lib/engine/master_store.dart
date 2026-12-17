@@ -11,6 +11,7 @@ class MasterEmployee {
   String department;
   RosterType rosterType;
   Set<int> weeklyOffDays;
+  DateTime? rosterAnchorDate;
   int basicSalary;
   String maritalStatus;
   int bpjsKesExtraDeps;
@@ -29,6 +30,7 @@ class MasterEmployee {
     required this.department,
     required this.rosterType,
     required this.weeklyOffDays,
+    this.rosterAnchorDate,
     this.basicSalary = 3843100,
     this.maritalStatus = 'M0',
     this.bpjsKesExtraDeps = 0,
@@ -44,6 +46,12 @@ class MasterEmployee {
   static String makeKey(String fullName) =>
       fullName.trim().toUpperCase().replaceAll(RegExp(r'\s+'), ' ');
 
+  static Set<int> offDaysFromStartWeekday(int startWeekday) {
+    final off1 = ((startWeekday + 4) % 7) + 1;
+    final off2 = ((startWeekday + 5) % 7) + 1;
+    return {off1, off2};
+  }
+
   Map<String, dynamic> toJson() => {
         'key': key,
         'userId': userId,
@@ -51,6 +59,7 @@ class MasterEmployee {
         'department': department,
         'rosterType': rosterType == RosterType.roster63 ? '63' : '52',
         'weeklyOffDays': weeklyOffDays.toList()..sort(),
+        'rosterAnchorDate': rosterAnchorDate?.toIso8601String(),
         'basicSalary': basicSalary,
         'maritalStatus': maritalStatus,
         'bpjsKesExtraDeps': bpjsKesExtraDeps,
@@ -78,6 +87,9 @@ class MasterEmployee {
           ? RosterType.roster63
           : RosterType.roster52,
       weeklyOffDays: rawOffs,
+      rosterAnchorDate: j['rosterAnchorDate'] != null
+          ? DateTime.tryParse(j['rosterAnchorDate'].toString())
+          : null,
       basicSalary: (j['basicSalary'] as num?)?.toInt() ?? 3843100,
       maritalStatus: (j['maritalStatus'] ?? 'M0').toString(),
       bpjsKesExtraDeps: (j['bpjsKesExtraDeps'] as num?)?.toInt() ?? 0,
@@ -200,7 +212,10 @@ class MasterStore extends ChangeNotifier {
 
   void applyMasterToPackage(MasterEmployee m, EmployeePackage pkg) {
     pkg.rosterType = m.rosterType;
-    pkg.weeklyOffDays = Set<int>.from(m.weeklyOffDays);
+    pkg.rosterAnchorDate = m.rosterAnchorDate;
+    pkg.weeklyOffDays = (m.rosterType == RosterType.roster52 && m.rosterAnchorDate != null)
+        ? MasterEmployee.offDaysFromStartWeekday(m.rosterAnchorDate!.weekday)
+        : Set<int>.from(m.weeklyOffDays);
     pkg.basicSalary = m.basicSalary;
     pkg.maritalStatus = m.maritalStatus;
     pkg.bpjsKesExtraDeps = m.bpjsKesExtraDeps;
@@ -226,6 +241,7 @@ class MasterStore extends ChangeNotifier {
           weeklyOffDays: Set<int>.from(pkg.weeklyOffDays),
         );
     emp.rosterType = pkg.rosterType;
+    emp.rosterAnchorDate = pkg.rosterAnchorDate ?? emp.rosterAnchorDate;
     emp.weeklyOffDays = Set<int>.from(pkg.weeklyOffDays);
     emp.basicSalary = pkg.basicSalary;
     emp.maritalStatus = pkg.maritalStatus;

@@ -55,6 +55,7 @@ class EmployeePackage {
   final RosterType autoDetectedRoster;
   RosterType rosterType;
   Set<int> weeklyOffDays;
+  DateTime? rosterAnchorDate;
   final List<DayRecord> days;
 
   int basicSalary;
@@ -78,6 +79,7 @@ class EmployeePackage {
     required this.autoDetectedRoster,
     required this.rosterType,
     required this.weeklyOffDays,
+    this.rosterAnchorDate,
     required this.days,
     this.basicSalary = 3843100,
     this.maritalStatus = 'M0',
@@ -386,9 +388,16 @@ class FingerParser {
 
   static void recomputePackage(EmployeePackage pkg, {bool resetManual = false}) {
     final days = pkg.days;
-    final phase63 = pkg.rosterType == RosterType.roster63
+    final anchor = pkg.rosterAnchorDate;
+    final phase63 = (pkg.rosterType == RosterType.roster63 && anchor == null)
         ? _inferRoster63Phase(days)
         : 0;
+
+    Set<int> effectiveOffDays52 = pkg.weeklyOffDays;
+    if (pkg.rosterType == RosterType.roster52 && anchor != null) {
+      final wd = anchor.weekday;
+      effectiveOffDays52 = {((wd + 4) % 7) + 1, ((wd + 5) % 7) + 1};
+    }
 
     for (int i = 0; i < days.length; i++) {
       final d = days[i];
@@ -400,7 +409,7 @@ class FingerParser {
           d.extraHours = 0;
         } else if (pkg.rosterType == RosterType.roster52) {
           d.dayInBlock = 0;
-          final isOffWeekday = pkg.weeklyOffDays.contains(d.date.weekday);
+          final isOffWeekday = effectiveOffDays52.contains(d.date.weekday);
           if (isOffWeekday || d.isNationalHoliday) {
             d.status = DayStatus.lembur;
             d.extraHours = 0;
@@ -408,23 +417,40 @@ class FingerParser {
             d.status = DayStatus.siang;
             final outH = _parseHourDecimal(d.displayOut);
             if (outH != null && outH >= 17.5) {
-              d.extraHours = math.max(0.0, (outH - 17.0).round().toDouble());
+              d.extraHours = math.max(0.0, ((outH - 17.0) * 2).round() / 2.0);
             } else {
               d.extraHours = 0;
             }
           }
         } else {
-          final isNight = _isNightIn(d.displayIn);
-          final pos = (i + phase63) % 9;
-          final isScheduledOff = pos >= 6;
-          if (d.isNationalHoliday || isScheduledOff) {
-            d.status = DayStatus.lembur;
-            d.dayInBlock = 0;
-            d.extraHours = _calcExtraHours63(isNight, d.displayOut);
+          if (anchor != null) {
+            final dUtc = DateTime.utc(d.date.year, d.date.month, d.date.day);
+            final aUtc = DateTime.utc(anchor.year, anchor.month, anchor.day);
+            final cycle18 = ((dUtc.difference(aUtc).inDays % 18) + 18) % 18;
+            final isScheduledOff = (cycle18 >= 6 && cycle18 <= 8) || cycle18 >= 15;
+            final isNightCal = cycle18 >= 9 && cycle18 <= 14;
+            if (d.isNationalHoliday || isScheduledOff) {
+              d.status = DayStatus.lembur;
+              d.dayInBlock = 0;
+              d.extraHours = _calcExtraHours63(_isNightIn(d.displayIn), d.displayOut);
+            } else {
+              d.dayInBlock = isNightCal ? (cycle18 - 9 + 1) : (cycle18 + 1);
+              d.status = isNightCal ? DayStatus.malam : DayStatus.siang;
+              d.extraHours = _calcExtraHours63(isNightCal, d.displayOut);
+            }
           } else {
-            d.dayInBlock = pos + 1;
-            d.status = isNight ? DayStatus.malam : DayStatus.siang;
-            d.extraHours = _calcExtraHours63(isNight, d.displayOut);
+            final isNight = _isNightIn(d.displayIn);
+            final pos = (i + phase63) % 9;
+            final isScheduledOff = pos >= 6;
+            if (d.isNationalHoliday || isScheduledOff) {
+              d.status = DayStatus.lembur;
+              d.dayInBlock = 0;
+              d.extraHours = _calcExtraHours63(isNight, d.displayOut);
+            } else {
+              d.dayInBlock = pos + 1;
+              d.status = isNight ? DayStatus.malam : DayStatus.siang;
+              d.extraHours = _calcExtraHours63(isNight, d.displayOut);
+            }
           }
         }
       }

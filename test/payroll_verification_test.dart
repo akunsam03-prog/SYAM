@@ -58,14 +58,14 @@ void main() {
         33.0,
       );
 
-      // 5:2 Kantor (tanpa logika Hari ke-6)
+      // 5:2 Kantor (tanpa logika Hari ke-6: pulang 17.00 = 7N+3L = 5.5, pulang 19.00 = 7N+5L = 9.5)
       expect(
         PayrollEngine.computeDayOt(status: DayStatus.siang, rosterType: RosterType.roster52, extraHours: 0).otUnits,
-        0.0,
+        5.5,
       );
       expect(
         PayrollEngine.computeDayOt(status: DayStatus.siang, rosterType: RosterType.roster52, extraHours: 2).otUnits,
-        3.5,
+        9.5,
       );
       expect(
         PayrollEngine.computeDayOt(status: DayStatus.lembur, rosterType: RosterType.roster52, actualWorkHours: 12).otUnits,
