@@ -234,10 +234,10 @@ class PayrollEngine {
     required DayStatus status,
     required RosterType rosterType,
     int dayInBlock = 1,
-    int extraHours = 0,
+    num extraHours = 0,
     double? actualWorkHours,
   }) {
-    final extra = math.max(0, extraHours);
+    final double extra = math.max(0.0, extraHours.toDouble());
     switch (status) {
       case DayStatus.off:
       case DayStatus.cuti:

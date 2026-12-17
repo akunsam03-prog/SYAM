@@ -14,7 +14,7 @@ class DayRecord {
 
   DayStatus status;
   int dayInBlock;
-  int extraHours;
+  double extraHours;
   String? editedIn;
   String? editedOut;
   String note;
@@ -31,7 +31,7 @@ class DayRecord {
     required this.isNationalHoliday,
     required this.status,
     this.dayInBlock = 0,
-    this.extraHours = 0,
+    this.extraHours = 0.0,
     this.editedIn,
     this.editedOut,
     this.note = '',
@@ -376,12 +376,12 @@ class FingerParser {
     return bestOffset;
   }
 
-  static int _calcExtraHours63(bool isNight, String? outStr) {
+  static double _calcExtraHours63(bool isNight, String? outStr) {
     final outH = _parseHourDecimal(outStr);
     if (outH == null) return 0;
     final over = isNight ? (outH - 7.0) : (outH - 19.0);
     if (over < 0.75) return 0;
-    return (over + 0.25).floor().clamp(0, 12);
+    return (over + 0.25).floor().clamp(0, 12).toDouble();
   }
 
   static void recomputePackage(EmployeePackage pkg, {bool resetManual = false}) {
@@ -408,7 +408,7 @@ class FingerParser {
             d.status = DayStatus.siang;
             final outH = _parseHourDecimal(d.displayOut);
             if (outH != null && outH >= 17.5) {
-              d.extraHours = math.max(0, (outH - 17.0).round());
+              d.extraHours = math.max(0.0, (outH - 17.0).round().toDouble());
             } else {
               d.extraHours = 0;
             }

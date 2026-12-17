@@ -262,7 +262,7 @@ class SessionStore extends ChangeNotifier {
       isNationalHoliday: j['isNationalHoliday'] == true,
       status: _statusFromName(j['status']?.toString()),
       dayInBlock: (j['dayInBlock'] as num?)?.toInt() ?? 0,
-      extraHours: (j['extraHours'] as num?)?.toInt() ?? 0,
+      extraHours: (j['extraHours'] as num?)?.toDouble() ?? 0.0,
       editedIn: j['editedIn']?.toString(),
       editedOut: j['editedOut']?.toString(),
       note: (j['note'] ?? '').toString(),

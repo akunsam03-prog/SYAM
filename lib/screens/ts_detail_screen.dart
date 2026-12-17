@@ -102,7 +102,16 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
   Future<void> _editDay(DayRecord day) async {
     DayStatus status = day.status;
     int dayInBlock = day.dayInBlock == 0 ? 1 : day.dayInBlock;
-    int extraHours = day.extraHours;
+    double extraHours = day.extraHours;
+    final initExtraJam = extraHours.floor();
+    final initExtraMenit = ((extraHours - initExtraJam) * 60).round().clamp(0, 59);
+    final extraJamCtrl = TextEditingController(text: initExtraJam.toString());
+    final extraMenitCtrl = TextEditingController(text: initExtraMenit.toString());
+    void syncExtraFromInputs() {
+      final j = (int.tryParse(extraJamCtrl.text.trim()) ?? 0).clamp(0, 24);
+      final m = (int.tryParse(extraMenitCtrl.text.trim()) ?? 0).clamp(0, 59);
+      extraHours = j + (m / 60.0);
+    }
     final is63Init = pkg.rosterType == RosterType.roster63;
     String defaultInFor(DayStatus st) {
       if (st == DayStatus.malam) return '19.00';
@@ -249,23 +258,78 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<int>(
-                        initialValue: extraHours.clamp(0, 12),
-                        decoration: InputDecoration(
-                          labelText: is63
-                              ? 'Tambahan +Jam Lembur'
-                              : (status == DayStatus.siang
-                                  ? 'Jam Lembur Lewat Jam 17 (+Jam)'
-                                  : 'Tambahan +Jam Lembur'),
-                          border: const OutlineInputBorder(),
-                        ),
-                        items: List.generate(
-                          13,
-                          (i) => DropdownMenuItem(value: i, child: Text('+$i jam')),
-                        ),
-                        onChanged: (v) {
-                          if (v != null) setLocal(() => extraHours = v);
-                        },
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            is63
+                                ? 'Tambahan Lembur (+Jam & +Menit)'
+                                : (status == DayStatus.siang
+                                    ? 'Lembur Lewat Jam 17 (+Jam & +Menit)'
+                                    : 'Tambahan Lembur (+Jam & +Menit)'),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: extraJamCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: '+Jam (cth 3)',
+                                    isDense: true,
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  onChanged: (_) => setLocal(syncExtraFromInputs),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextField(
+                                  controller: extraMenitCtrl,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: '+Menit (0-59)',
+                                    hintText: 'cth 30 / 15 / 45',
+                                    isDense: true,
+                                    border: OutlineInputBorder(),
+                                  ),
+                                  onChanged: (_) => setLocal(syncExtraFromInputs),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final p in const [
+                                ('+0', 0, 0),
+                                ('+30m', 0, 30),
+                                ('+1j', 1, 0),
+                                ('+1j 30m', 1, 30),
+                                ('+2j', 2, 0),
+                                ('+3j 30m', 3, 30),
+                              ])
+                                ActionChip(
+                                  label: Text(p.$1, style: const TextStyle(fontSize: 11.5)),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    setLocal(() {
+                                      extraJamCtrl.text = p.$2.toString();
+                                      extraMenitCtrl.text = p.$3.toString();
+                                      syncExtraFromInputs();
+                                    });
+                                  },
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ],
                     const SizedBox(height: 12),
@@ -327,6 +391,7 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
           extraHours: day.extraHours,
         );
       });
+      SessionStore.instance.saveCurrent();
     }
   }
 
