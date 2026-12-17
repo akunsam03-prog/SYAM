@@ -22,6 +22,7 @@ class MasterEmployee {
   String bankName;
   String bankAccount;
   String contractNo;
+  String whatsappNumber;
 
   MasterEmployee({
     required this.key,
@@ -41,6 +42,7 @@ class MasterEmployee {
     this.bankName = 'BNI',
     this.bankAccount = '',
     this.contractNo = '',
+    this.whatsappNumber = '',
   });
 
   static String makeKey(String fullName) =>
@@ -70,6 +72,7 @@ class MasterEmployee {
         'bankName': bankName,
         'bankAccount': bankAccount,
         'contractNo': contractNo,
+        'whatsappNumber': whatsappNumber,
       };
 
   factory MasterEmployee.fromJson(Map<String, dynamic> j) {
@@ -100,6 +103,7 @@ class MasterEmployee {
       bankName: (j['bankName'] ?? 'BNI').toString(),
       bankAccount: (j['bankAccount'] ?? '').toString(),
       contractNo: (j['contractNo'] ?? '').toString(),
+      whatsappNumber: (j['whatsappNumber'] ?? '').toString(),
     );
   }
 }

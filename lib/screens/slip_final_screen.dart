@@ -4,6 +4,7 @@ import '../engine/finger_parser.dart';
 import '../engine/master_store.dart';
 import '../engine/payroll_engine.dart';
 import '../engine/session_store.dart';
+import '../engine/wa_helper.dart';
 import '../pdf/slip_pdf_generator.dart';
 import '../theme/mmi_theme.dart';
 
@@ -286,7 +287,8 @@ class _SlipFinalScreenState extends State<SlipFinalScreen> {
         bytes: bytes,
         filename: 'Slip_$safeName.pdf',
       );
-      await SessionStore.instance.recordExport(empName: pkg.fullName, empId: pkg.userId, productType: 'Produk 2 (Slip Final + TS)', fileName: 'Slip_\.pdf');
+      await SessionStore.instance.recordExport(empName: pkg.fullName, empId: pkg.userId, productType: 'Produk 2 (Slip Final + TS)', fileName: 'Slip_$safeName.pdf');
+      if (mounted) _showSendWaDialog();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -299,6 +301,63 @@ class _SlipFinalScreenState extends State<SlipFinalScreen> {
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
+  }
+
+  Future<void> _showSendWaDialog() async {
+    final master = MasterStore.instance.findByName(pkg.fullName);
+    final rawPhone = master?.whatsappNumber ?? '';
+    final normalized = WaHelper.normalizePhone(rawPhone);
+    final msgCtrl = TextEditingController(text: WaHelper.slipTemplate);
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kirim Slip Gaji ke WhatsApp?'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                normalized.isNotEmpty
+                    ? 'Tujuan: ${pkg.fullName} (+$normalized)'
+                    : 'Tujuan: ${pkg.fullName} (Nomor WA belum diisi di Master \u2014 pilih kontak manual di WA)',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'PDF sudah terunduh. Klik Buka WhatsApp lalu lampirkan file PDF-nya di chat.',
+                style: TextStyle(fontSize: 12, color: MmiColors.textMuted),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: msgCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Pesan WhatsApp',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              WaHelper.openWhatsApp(rawPhone: rawPhone, message: msgCtrl.text);
+              Navigator.pop(ctx);
+            },
+            icon: const Icon(Icons.chat_rounded, size: 17),
+            label: const Text('Buka WhatsApp'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -345,6 +404,11 @@ class _SlipFinalScreenState extends State<SlipFinalScreen> {
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
+          ),
+          IconButton(
+            tooltip: 'Kirim WA ke Karyawan',
+            onPressed: _showSendWaDialog,
+            icon: const Icon(Icons.chat_rounded),
           ),
         ],
       ),

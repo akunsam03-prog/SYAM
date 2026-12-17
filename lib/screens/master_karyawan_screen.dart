@@ -49,6 +49,7 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
     final npwpCtrl = TextEditingController(text: existing?.npwp ?? '0,00');
     final bankCtrl = TextEditingController(text: existing?.bankName ?? 'BNI');
     final accCtrl = TextEditingController(text: existing?.bankAccount ?? '');
+    final waCtrl = TextEditingController(text: existing?.whatsappNumber ?? '');
 
     RosterType roster = existing?.rosterType ?? RosterType.roster63;
     String marital = _ptkpOptions.contains(existing?.maritalStatus)
@@ -211,6 +212,16 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
                             ],
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: waCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Nomor WhatsApp (cth: 081234567890)',
+                        prefixIcon: Icon(Icons.chat_outlined, size: 18),
+                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -398,6 +409,7 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
         bankName: bankCtrl.text.trim(),
         bankAccount: accCtrl.text.trim(),
         contractNo: contractCtrl.text.trim(),
+        whatsappNumber: waCtrl.text.trim(),
       );
       await MasterStore.instance.upsert(emp);
       if (mounted) {
