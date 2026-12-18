@@ -265,50 +265,54 @@ class PayrollEngine {
         );
 
       case DayStatus.siang:
+        final double normal;
+        final double baseOtH;
         if (rosterType == RosterType.roster52) {
-          const normal = 7.0;
-          final otH = 3.0 + extra;
-          const x15 = 1.0;
-          final x2 = otH - 1.0;
-          return DayOtBreakdown(
-            workHours: normal + otH,
-            normalHours: normal,
-            otHours: otH,
-            x15: x15,
-            x2: x2,
-            otUnits: (x15 * 1.5) + (x2 * 2.0),
-          );
+          normal = 8.0;
+          baseOtH = 2.0; // Sheet 52: 07-17 = 10j (8N+2L=3.5), 07-19 = 12j (8N+4L=7.5)
         } else {
           final isDay6 = dayInBlock == 6;
-          final normal = isDay6 ? 5.0 : 7.0;
-          final baseOtH = isDay6 ? 7.0 : 5.0;
-          final otH = baseOtH + extra;
-          const x15 = 1.0;
-          final x2 = otH - 1.0;
-          return DayOtBreakdown(
-            workHours: normal + otH,
-            normalHours: normal,
-            otHours: otH,
-            x15: x15,
-            x2: x2,
-            otUnits: (x15 * 1.5) + (x2 * 2.0),
-          );
+          normal = isDay6 ? 5.0 : 7.0;
+          baseOtH = isDay6 ? 7.0 : 5.0;
         }
-
-      case DayStatus.malam:
-        final isDay6 = dayInBlock == 6;
-        final normal = isDay6 ? 5.0 : 6.0;
-        final baseOtH = isDay6 ? 7.0 : 6.0;
         final otH = baseOtH + extra;
-        const x15 = 1.0;
-        final x2 = otH - 1.0;
+        final x15 = math.min(1.0, otH);
+        final rem1 = math.max(0.0, otH - x15);
+        final x2 = math.min(7.0, rem1);
+        final rem2 = math.max(0.0, rem1 - x2);
+        final x3 = math.min(1.0, rem2);
+        final x4 = math.max(0.0, rem2 - x3);
         return DayOtBreakdown(
           workHours: normal + otH,
           normalHours: normal,
           otHours: otH,
           x15: x15,
           x2: x2,
-          otUnits: (x15 * 1.5) + (x2 * 2.0),
+          x3: x3,
+          x4: x4,
+          otUnits: (x15 * 1.5) + (x2 * 2.0) + (x3 * 3.0) + (x4 * 4.0),
+        );
+
+      case DayStatus.malam:
+        final isDay6 = rosterType == RosterType.roster63 && dayInBlock == 6;
+        final normal = isDay6 ? 5.0 : 6.0;
+        final baseOtH = isDay6 ? 7.0 : 6.0;
+        final otH = baseOtH + extra;
+        final x15 = math.min(1.0, otH);
+        final rem1 = math.max(0.0, otH - x15);
+        final x2 = math.min(7.0, rem1);
+        final rem2 = math.max(0.0, rem1 - x2);
+        final x3 = math.min(1.0, rem2);
+        final x4 = math.max(0.0, rem2 - x3);
+        return DayOtBreakdown(
+          workHours: normal + otH,
+          normalHours: normal,
+          otHours: otH,
+          x15: x15,
+          x2: x2,
+          x3: x3,
+          x4: x4,
+          otUnits: (x15 * 1.5) + (x2 * 2.0) + (x3 * 3.0) + (x4 * 4.0),
         );
     }
   }
