@@ -183,7 +183,7 @@ class FingerParser {
     final hOut = _parseHourDecimal(rawOut);
     if (hIn == null || hOut == null) return null;
     var diff = hOut - hIn;
-    if (diff < 0) diff += 24.0;
+    if (diff <= 0) diff += 24.0;
     return diff;
   }
 
@@ -381,9 +381,10 @@ class FingerParser {
   static double _calcExtraHours63(bool isNight, String? outStr) {
     final outH = _parseHourDecimal(outStr);
     if (outH == null) return 0;
-    final over = isNight ? (outH - 7.0) : (outH - 19.0);
-    if (over < 0.75) return 0;
-    return (over + 0.25).floor().clamp(0, 12).toDouble();
+    final effectiveOut = (!isNight && outH < 12.0) ? (outH + 24.0) : outH;
+    final over = isNight ? (effectiveOut - 7.0) : (effectiveOut - 19.0);
+    if (over < 0.5) return 0;
+    return ((over * 2).round() / 2.0).clamp(0.0, 16.0);
   }
 
   static void recomputePackage(EmployeePackage pkg, {bool resetManual = false}) {
@@ -416,8 +417,13 @@ class FingerParser {
           } else {
             d.status = DayStatus.siang;
             final outH = _parseHourDecimal(d.displayOut);
-            if (outH != null && outH >= 17.5) {
-              d.extraHours = math.max(0.0, ((outH - 17.0) * 2).round() / 2.0);
+            if (outH != null) {
+              final effectiveOut = outH < 12.0 ? (outH + 24.0) : outH;
+              if (effectiveOut >= 17.5) {
+                d.extraHours = math.max(0.0, ((effectiveOut - 17.0) * 2).round() / 2.0).clamp(0.0, 16.0);
+              } else {
+                d.extraHours = 0;
+              }
             } else {
               d.extraHours = 0;
             }

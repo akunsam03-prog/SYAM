@@ -133,7 +133,7 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
       }
 
       int diffMin = outMin - baseEndMin;
-      if (status != DayStatus.malam && outMin < 6 * 60) {
+      if (status != DayStatus.malam && outMin < 12 * 60) {
         diffMin = (outMin + 24 * 60) - baseEndMin;
       }
       if (diffMin < 30) {
@@ -142,7 +142,7 @@ class _TsDetailScreenState extends State<TsDetailScreen> {
         extraHours = 0.0;
         return;
       }
-      final ej = (diffMin ~/ 60).clamp(0, 12);
+      final ej = (diffMin ~/ 60).clamp(0, 16);
       final em = diffMin % 60;
       extraJamCtrl.text = ej.toString();
       extraMenitCtrl.text = em.toString();

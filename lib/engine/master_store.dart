@@ -259,4 +259,43 @@ class MasterStore extends ChangeNotifier {
     emp.contractNo = pkg.contractNo;
     await upsert(emp);
   }
+
+  String exportToJsonString() {
+    final payload = {
+      'app': 'Support by Syam',
+      'version': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'employees': employees.map((e) => e.toJson()).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  Future<({int added, int updated})> importFromJsonString(String rawJson) async {
+    final decoded = jsonDecode(rawJson);
+    List<dynamic> rawList;
+    if (decoded is Map && decoded['employees'] is List) {
+      rawList = decoded['employees'] as List<dynamic>;
+    } else if (decoded is List) {
+      rawList = decoded;
+    } else {
+      throw const FormatException('Format JSON Master Karyawan tidak valid.');
+    }
+
+    int added = 0;
+    int updated = 0;
+    for (final item in rawList) {
+      if (item is! Map) continue;
+      final emp = MasterEmployee.fromJson(Map<String, dynamic>.from(item));
+      if (emp.fullName.trim().isEmpty) continue;
+      if (_map.containsKey(emp.key)) {
+        updated++;
+      } else {
+        added++;
+      }
+      _map[emp.key] = emp;
+    }
+    await _persist();
+    notifyListeners();
+    return (added: added, updated: updated);
+  }
 }

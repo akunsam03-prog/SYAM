@@ -30,4 +30,8 @@ class WaHelper {
   static void openWhatsApp({required String rawPhone, required String message}) {
     openExternalUrl(buildUrl(rawPhone: rawPhone, message: message));
   }
+
+  static void downloadJsonFile(String filename, String jsonContent) {
+    downloadTextFile(filename, jsonContent);
+  }
 }

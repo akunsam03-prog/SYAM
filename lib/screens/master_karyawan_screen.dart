@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
+import '../engine/wa_helper.dart';
 import 'package:flutter/material.dart';
 import '../engine/master_store.dart';
 import '../engine/payroll_engine.dart';
@@ -450,6 +453,74 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
     }
   }
 
+  void _exportMasterJson() {
+    final store = MasterStore.instance;
+    if (store.totalCount == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Belum ada data Master Karyawan untuk di-backup.')),
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final dateTag =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final fileName = 'Master_Karyawan_Syam_$dateTag.json';
+    WaHelper.downloadJsonFile(fileName, store.exportToJsonString());
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Backup ${store.totalCount} karyawan diunduh ($fileName).')),
+    );
+  }
+
+  Future<void> _importMasterJson() async {
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final raw = utf8.decode(bytes);
+      final res = await MasterStore.instance.importFromJsonString(raw);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Import Master selesai: ${res.added} baru ditambahkan, ${res.updated} diperbarui.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal import JSON: $e')),
+      );
+    }
+  }
+
+  Widget _masterActionButtons() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _exportMasterJson,
+          icon: const Icon(Icons.download_rounded, size: 18),
+          label: const Text('Export JSON'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _importMasterJson,
+          icon: const Icon(Icons.upload_file_rounded, size: 18),
+          label: const Text('Import JSON'),
+        ),
+        FilledButton.icon(
+          onPressed: () => _openEditor(),
+          icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
+          label: const Text('Tambah Karyawan'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -496,11 +567,7 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
                                   children: [
                                     Expanded(child: _bannerText(store)),
                                     const SizedBox(width: 16),
-                                    FilledButton.icon(
-                                      onPressed: () => _openEditor(),
-                                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-                                      label: const Text('Tambah Karyawan'),
-                                    ),
+                                    _masterActionButtons(),
                                   ],
                                 )
                               : Column(
@@ -508,11 +575,7 @@ class _MasterKaryawanScreenState extends State<MasterKaryawanScreen> {
                                   children: [
                                     _bannerText(store),
                                     const SizedBox(height: 14),
-                                    FilledButton.icon(
-                                      onPressed: () => _openEditor(),
-                                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 19),
-                                      label: const Text('Tambah Karyawan'),
-                                    ),
+                                    _masterActionButtons(),
                                   ],
                                 ),
                         ),
